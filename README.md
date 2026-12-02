@@ -10,6 +10,8 @@ Claude Code mods. `context-bar` and `agent-board` add an at-a-glance view above 
 | `agent-board` | While sub-agents run, one row per agent: its type, its task, the first line of its latest progress summary, and how long it has been running. Finished agents stay for 15 seconds with ✓ or ✗. |
 | `matrix-rain` | A dark green-phosphor theme with columns of glyphs falling behind the conversation, in three layers of size and brightness for depth. Each glyph lights up bright as the head of its stream reaches it, then fades. The rain starts sparse and grows denser as the context window fills, so you can see at a glance how full it is. Run `/matrix-density 80` to preview a level, and `/matrix-density auto` to follow the context again. Desktop and mobile apps only; the terminal draws no themes. With Reduce Motion on, the rain is shown still. |
 
+<img width="900" alt="The matrix-rain backdrop: columns of green glyphs falling at three depths, each stream led by a bright head and fading behind it" src="docs/matrix-rain.png" />
+
 ## Install
 
 At the prompt of a Claude Code terminal session:
