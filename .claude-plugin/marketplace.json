@@ -1,7 +1,7 @@
 {
   "name": "claude-mods",
   "owner": { "name": "SevenSummers" },
-  "description": "At-a-glance Claude Code mods: a context-usage bar and a running sub-agent board",
+  "description": "Claude Code mods: a context-usage bar, a running sub-agent board and a Matrix-style digital rain theme",
   "plugins": [
     {
       "name": "context-bar",
@@ -12,6 +12,11 @@
       "name": "agent-board",
       "source": "./agent-board",
       "description": "Lists running sub-agents above the prompt with what each one is doing"
+    },
+    {
+      "name": "matrix-rain",
+      "source": "./matrix-rain",
+      "description": "Green-phosphor hacker theme with falling glyph rain that thickens as the context window fills"
     }
   ]
 }
