@@ -238,8 +238,39 @@ let preview: number | undefined // set by /matrix-density to try a level
 const bucketOf = (p: number) => Math.round(p / 5) * 5
 const shownBucket = () => bucketOf(preview ?? percent)
 
+// ---------------------------------------------------------------------------
+// Diagnostics: what each hook saw this session, for /matrix-rain-debug.
+// Lets a person check, in a surface whose debug log they can't read (a
+// project thread, the mobile app), whether the hooks fire at all and which
+// surface asked for the backdrop.
+// ---------------------------------------------------------------------------
+
+const seen = {
+  hooks: new Map<string, number>(),
+  surfaces: new Map<string, number>(),
+  notes: [] as string[],
+}
+
+function saw(hook: string, note?: string) {
+  seen.hooks.set(hook, (seen.hooks.get(hook) ?? 0) + 1)
+  if (note !== undefined && seen.notes.length < 40) seen.notes.push(`${hook}: ${note}`)
+}
+
+const counts = (m: Map<string, number>) =>
+  m.size === 0 ? 'none' : [...m].map(([k, n]) => `${k} ×${n}`).join(', ')
+
+function report(): string {
+  return [
+    'matrix-rain diagnostics (this session, since the mod last loaded)',
+    `hooks fired: ${counts(seen.hooks)}`,
+    `Backdrop asked by surface: ${counts(seen.surfaces)}`,
+    ...seen.notes.map(n => `- ${n}`),
+  ].join('\n')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    saw('session.start')
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
     if (unpainted !== undefined) $.ui.toast(unpainted)
 
@@ -254,26 +285,42 @@ export const register: Register = on => {
       description: 'Preview the rain at a context fill (0-100), or "auto" to follow the real context',
     })
 
+    await $.command.register({
+      name: 'matrix-rain-debug',
+      description: 'Show which matrix-rain hooks fired here and which surface asked for the rain',
+    })
+
     let set
     try {
       set = await $.theme.set(LOOK)
+      saw('theme.set', `look with style: ${set.isDrawn ? 'drawn' : `not drawn (${set.reason})`}`)
     } catch (error) {
+      saw('theme.set', `style refused: ${String(error)}`)
       $.ui.log(`matrix-rain: style refused, using colors and rain only: ${String(error)}`)
       set = await $.theme.set(BASE)
+      saw('theme.set', `colors and rain only: ${set.isDrawn ? 'drawn' : `not drawn (${set.reason})`}`)
     }
     if (!set.isDrawn) $.ui.status(set.reason)
+    $.ui.log(`matrix-rain: session.start ran, theme ${set.isDrawn ? 'drawn' : `not drawn: ${set.reason}`}`, { to: 'debug' })
 
     return next(e)
   })
 
   on('session.measure', ($, e, next) => {
+    saw('session.measure')
     const before = shownBucket()
     percent = e.context.percent ?? 0
     if (shownBucket() !== before) $.ui.invalidate('ui.render')
     return next(e)
   })
 
+  on('command.run', { command: 'matrix-rain-debug' }, async () => {
+    saw('command.run')
+    return { text: report() }
+  })
+
   on('command.run', { command: 'matrix-density' }, async ($, e) => {
+    saw('command.run')
     const arg = e.args.trim().toLowerCase()
     if (arg === '' || arg === 'auto') {
       preview = undefined
@@ -289,9 +336,15 @@ export const register: Register = on => {
     return { text: `Previewing rain at ${n}% context. Run /matrix-density auto to go back.` }
   })
 
+  // The engine asks for a Backdrop only where a surface draws one. Only the
+  // terminal is ruled out (it never asks, and has no Svg): a surface that
+  // draws backdrops but reports a name other than 'desktop' or 'mobile'
+  // still gets the rain.
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
-    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
-    if (e.props.scene !== SCENE) return next(e)
+    seen.surfaces.set(e.surface, (seen.surfaces.get(e.surface) ?? 0) + 1)
+    saw('ui.render Backdrop', seen.surfaces.get(e.surface) === 1 ? `surface ${e.surface}, scene ${e.props.scene} from ${e.props.plugin}` : undefined)
+    $.ui.log(`matrix-rain: Backdrop asked by surface ${e.surface}, scene ${e.props.scene}`, { to: 'debug' })
+    if (e.surface === 'terminal' || e.props.scene !== SCENE) return next(e)
 
     const { Svg } = $.ui.resolve(e)
     const bucket = shownBucket()
