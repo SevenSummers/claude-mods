@@ -145,8 +145,10 @@ function buildColumns(): Column[] {
       for (let r = 0; r < rows; r++) chars += GLYPHS[Math.floor(rand() * GLYPHS.length)]
       const glow = (0.7 + rand() * 0.3).toFixed(2)
       const delay = (-rand() * period).toFixed(2)
-      // Where the bar rests when motion is off: somewhere on screen.
-      const rest = Math.round(T + rand() * (H - T * 0.5))
+      // Where the bar rests when motion is off: somewhere on screen, on a
+      // whole row like every step of the animation, so its edge falls
+      // between glyphs instead of lighting part of one.
+      const rest = L.rowH * Math.round((T + rand() * (H - T * 0.5)) / L.rowH)
       const m = `m${id++}`
       out.push({
         layer: L,
